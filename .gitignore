@@ -3,5 +3,8 @@ node_modules/
 .env.local
 .next/
 *.log
+test-results/
+test-results.json
+artifacts/
 .DS_Store
 .claude/settings.local.json
