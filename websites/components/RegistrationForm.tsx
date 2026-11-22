@@ -1,13 +1,53 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { WRITE_PAUSED_MESSAGE } from '../lib/db/write-maintenance-message';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import Script from 'next/script';
+import { useAttemptResume } from './useAttemptResume';
+import WriteOutcomeNotice from './WriteOutcomeNotice';
 import { businessRegistrationSchema } from '../lib/validation/schemas';
 
-export default function RegistrationForm() {
-  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
+export default function RegistrationForm({ownerId,enableAttemptResume=false}:{ownerId?:string;enableAttemptResume?:boolean}={}) {
+  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'paused' | 'error'>('idle');
+  const attempt=useAttemptResume('business',ownerId,enableAttemptResume);
+  const pendingRequestId=attempt.pendingId;
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [loadingCategories, setLoadingCategories] = useState<boolean>(true);
+  const [turnstileToken, setTurnstileToken] = useState<string>('');
+  const [turnstileFailed, setTurnstileFailed] = useState(!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+  const widgetRef = useRef<HTMLDivElement>(null);
+
+  // عرض صريح للأداة بمعالجات واضحة: نجاح يخزن التوكن، وخطأ/انتهاء يمسحانه فورًا
+  // كي لا يُرسل توكن بالٍ للخادم (التحقق النهائي دائمًا خادمي fail-closed).
+  const renderWidget = useCallback(() => {
+    const w = (window as unknown as {
+      turnstile?: { render: (el: HTMLElement, opts: Record<string, unknown>) => void };
+    }).turnstile;
+    const el = widgetRef.current;
+    const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+    // بلا مفتاح موقع مضبوط: لا نستدعي render أصلًا (يرمي خطأ JS) — نُظهر رسالة الفشل الصادقة
+    if (!sitekey) return;
+    if (!w || !el || el.childElementCount > 0) return;
+    w.render(el, {
+      sitekey,
+      callback: (token: string) => {
+        setTurnstileToken(token);
+        setTurnstileFailed(false);
+      },
+      'error-callback': () => {
+        setTurnstileToken('');
+        setTurnstileFailed(true);
+      },
+      'expired-callback': () => {
+        setTurnstileToken('');
+      },
+    });
+  }, []);
+
+  useEffect(() => {
+    renderWidget(); // يغطي حالة السكربت المحمّل مسبقًا؛ onLoad يغطي التحميل اللاحق
+  }, [renderWidget]);
 
   useEffect(() => {
     async function fetchCategories() {
@@ -26,6 +66,7 @@ export default function RegistrationForm() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if(pendingRequestId||status==='submitting'||status==='paused')return;
     setStatus('submitting');
     setErrorMsg(null);
 
@@ -34,8 +75,7 @@ export default function RegistrationForm() {
       name: form.get('name') as string,
       description: form.get('description') as string,
       categoryId: form.get('categoryId') as string,
-      // التوكن الفعلي يُملأ عبر Turnstile widget JS عند التضمين الحقيقي (data-sitekey)
-      turnstileToken: (form.get('cf-turnstile-response') as string) ?? '',
+      turnstileToken, // يُملأ من معالج الأداة الصريح؛ يُمسح عند خطأ/انتهاء التحدي
     };
 
     // فحص أمامي أولي فقط (UX) — التحقق الحقيقي دائمًا خادمي (CLAUDE.md، لا استثناء)
@@ -46,29 +86,31 @@ export default function RegistrationForm() {
       return;
     }
 
+    let attemptId:string|null=null;let receivedFailure=false;
     try {
+      attemptId=attempt.begin();
       const res = await fetch('/api/businesses', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json',...(attemptId?{'x-write-attempt-id':attemptId}:{}) },
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const body = await res.json();
+        if(res.status===503&&body.code==='WRITE_PAUSED'){receivedFailure=true;attempt.clear();setStatus('paused');setErrorMsg(WRITE_PAUSED_MESSAGE);return;}
+        if(body.code==='WRITE_OUTCOME_UNKNOWN'&&typeof body.requestId==='string'){attempt.uncertain(body.requestId);setStatus('error');return;}
+        receivedFailure=true;attempt.clear();
         throw new Error(body.error?.formErrors?.[0] ?? body.error ?? 'حدث خطأ');
       }
-      setStatus('success');
+      attempt.clear();setStatus('success');
     } catch (err) {
+      if(attemptId&&!receivedFailure){attempt.uncertain(attemptId);setStatus('error');return;}
       setStatus('error');
       setErrorMsg(err instanceof Error ? err.message : 'حدث خطأ غير متوقع');
+      // توكن Turnstile يُستهلك مرة واحدة — امسحه وأعد ضبط الأداة لإتاحة محاولة جديدة
+      setTurnstileToken('');
+      (window as unknown as { turnstile?: { reset?: () => void } }).turnstile?.reset?.();
     }
   }
-
-  // Accessibility: announce status changes using aria-live
-  const liveRegionProps = {
-    role: 'status',
-    'aria-live': 'polite',
-    'aria-atomic': 'true',
-  };
 
   if (status === 'success') {
     return (
@@ -79,6 +121,9 @@ export default function RegistrationForm() {
   }
 
   return (
+    <>
+      {/* السكربت الرسمي الوحيد لـTurnstile مع عرض صريح بالمعالجات (FR7، نموذج تسجيل الشركة فقط) */}
+      <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="afterInteractive" onLoad={renderWidget} />
     <form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
       <div>
         <label htmlFor="name" className="block text-sm font-medium mb-1">اسم الشركة</label>
@@ -106,8 +151,13 @@ export default function RegistrationForm() {
         </select>
       </div>
 
-      {/* Cloudflare Turnstile — يُضمَّن فعليًا عبر السكربت الرسمي + data-sitekey عند النشر الحقيقي (FR7) */}
-      <div className="cf-turnstile" data-sitekey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY} />
+      {/* Cloudflare Turnstile — حاوية العرض الصريح (FR7). لا cf-turnstile class كي لا يتضمن تلقائيًا بلا معالجات */}
+      <div ref={widgetRef} />
+      {turnstileFailed && (
+        <p className="text-red-600 text-sm" role="alert" aria-live="polite" aria-atomic="true">
+          تعذر التحقق الأمني، أعد تحميل الصفحة أو حاول مجددًا
+        </p>
+      )}
 
       {errorMsg && (
         <p className="text-red-600 text-sm" aria-live="polite" aria-atomic="true">
@@ -115,13 +165,15 @@ export default function RegistrationForm() {
         </p>
       )}
 
+      {pendingRequestId&&<WriteOutcomeNotice requestId={pendingRequestId} onConfirmed={()=>{attempt.clear();setStatus('success');}}/>}
       <button
         type="submit"
-        disabled={status === 'submitting'}
+        disabled={status==='paused'||status === 'submitting'||!!pendingRequestId}
         className="bg-brand text-white px-4 py-2 rounded disabled:opacity-50"
       >
-        {status === 'submitting' ? 'جارٍ الإرسال...' : 'إرسال للمراجعة'}
+        {status==='paused'?'الإرسال متوقف للصيانة':pendingRequestId?'بانتظار التحقق':status === 'submitting' ? 'جارٍ الإرسال...' : 'إرسال للمراجعة'}
       </button>
     </form>
+    </>
   );
 }

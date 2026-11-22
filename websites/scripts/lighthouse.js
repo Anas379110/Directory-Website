@@ -3,7 +3,7 @@
 // then check if the score is >= 90.0.  If not we exit with
 // a non‑zero code so the CI fails.
 
-async function run(url, outDir) {
+export async function run(url, outDir) {
   const chrome = await chromeLauncher.launch({ chromeFlags: ['--headless', '--no-sandbox'] });
   const options = {
     output: 'html',

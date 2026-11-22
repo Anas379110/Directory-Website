@@ -47,7 +47,8 @@ describe('businessRegistrationSchema', () => {
       status: 'approved', // محاولة تلاعب — Zod يتجاهل الحقول غير المعرَّفة بالـ schema
     });
     expect(result.success).toBe(true);
-    expect((result as any).data.status).toBeUndefined();
+    if (!result.success) throw new Error('Expected valid registration');
+    expect(result.data).not.toHaveProperty('status');
   });
 });
 

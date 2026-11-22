@@ -9,7 +9,7 @@
   button:focus-visible,
   input:focus-visible,
   [role="tab"]:focus-visible {
-    outline: 2px solid #1D4ED8; /* Directory brand color */
+    outline: 2px solid #0D5C55; /* Directory brand petrol */
     outline-offset: 2px;
   }
 }

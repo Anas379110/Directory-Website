@@ -1,0 +1,49 @@
+name: Directory checks
+on:
+  pull_request:
+    paths: ['websites/**', '.github/workflows/directory-ci.yml']
+  push:
+    branches: [main]
+    paths: ['websites/**', '.github/workflows/directory-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: directory-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: websites
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: local-ci-placeholder-not-a-credential
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_AUTH_CAPTCHA: 'true'
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      DIRECTORY_WRITE_PAUSED: 'true'
+      DIRECTORY_VERIFICATION_MODE: 'true'
+    steps:
+      - name: Check out reviewed source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: websites/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx --no-install next typegen
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+# Checks only. No deployment, production credentials, privileged pull_request_target,
+# billing changes, repository writes or third-party upload steps.

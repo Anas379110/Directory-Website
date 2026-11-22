@@ -1,8 +1,14 @@
+import { verificationWritePreflight, verificationWriterResponse } from '../../../lib/db/verification-write-guard';
+import { pausedWriteResponse } from '../../../lib/db/write-maintenance';
+import { getRestrictedWriteHandlers } from '../../../lib/db/restricted-writes';
+import { readJson } from '../../../lib/validation/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '../../../lib/supabase/server';
 import { businessRegistrationSchema } from '../../../lib/validation/schemas';
 import { verifyTurnstile } from '../../../lib/turnstile';
+import { enforceRateLimit, RATE_LIMIT_RULES } from '../../../lib/rate-limit';
 
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic'; // بيانات حيّة — لا Static Generation
 
 export async function GET(request: NextRequest) {
@@ -19,6 +25,22 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const paused = pausedWriteResponse();
+  if (paused) return paused;
+  const verification = verificationWritePreflight();
+  if (verification) return verification;
+  try {
+    const restricted=getRestrictedWriteHandlers();
+    if (restricted) return await restricted.business(request);
+  } catch {
+    // Configuration/driver failures never fall back to the legacy INSERT path.
+    return NextResponse.json({error:'تعذر حفظ الطلب'},{status:500});
+  }
+
+  // تحديد المعدل قبل أي عمل (مصادقة/قراءة/كتابة) — 429 عند التجاوز
+  const limited = enforceRateLimit(request, 'businesses:post', RATE_LIMIT_RULES.businessRegistration);
+  if (limited) return limited;
+
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -27,9 +49,12 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'يجب تسجيل الدخول أولًا' }, { status: 401 });
   }
+  const verificationDenial = verificationWriterResponse(user.id);
+  if (verificationDenial) return verificationDenial;
 
-  const body = await request.json();
-  const parsed = businessRegistrationSchema.safeParse(body);
+  const body = await readJson(request);
+  if (!body.success) return body.response;
+  const parsed = businessRegistrationSchema.safeParse(body.data);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }

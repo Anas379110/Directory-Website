@@ -26,8 +26,8 @@ export default function ApproveRejectButtons({ id }: { id: string }) {
       } else {
         router.refresh();
       }
-    } catch (err: any) {
-      alert('Error: ' + err.message);
+    } catch (err: unknown) {
+      alert('Error: ' + (err instanceof Error ? err.message : 'Request failed'));
     } finally {
       setLoading(false);
     }
@@ -50,14 +50,14 @@ export default function ApproveRejectButtons({ id }: { id: string }) {
       <button
         onClick={handleApprove}
         disabled={loading}
-        className="text-green-700 underline"
+        className="bg-brand text-white text-sm font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
       >
         موافقة
       </button>
       <button
         onClick={handleReject}
         disabled={loading}
-        className="text-red-700 underline"
+        className="border-[1.5px] border-red-600 text-red-700 text-sm font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
       >
         رفض
       </button>

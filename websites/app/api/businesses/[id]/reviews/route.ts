@@ -1,10 +1,29 @@
+import { verificationWritePreflight, verificationWriterResponse } from '../../../../../lib/db/verification-write-guard';
+import { pausedWriteResponse } from '../../../../../lib/db/write-maintenance';
+import { getRestrictedWriteHandlers } from '../../../../../lib/db/restricted-writes';
+import { readJson } from '../../../../../lib/validation/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '../../../../../lib/supabase/server';
 import { reviewSchema } from '../../../../../lib/validation/schemas';
+import { enforceRateLimit, RATE_LIMIT_RULES } from '../../../../../lib/rate-limit';
 
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const paused = pausedWriteResponse();
+  if (paused) return paused;
+  const verification = verificationWritePreflight();
+  if (verification) return verification;
+  try {
+    const restricted=getRestrictedWriteHandlers();
+    if (restricted) return await restricted.review(request,(await params).id);
+  } catch {
+    return NextResponse.json({error:'تعذر حفظ التقييم'},{status:500});
+  }
+  const limited = enforceRateLimit(request, 'reviews:post', RATE_LIMIT_RULES.review);
+  if (limited) return limited;
+
   const { id } = await params;
   const supabase = await createServerSupabaseClient();
   const {
@@ -15,9 +34,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!user) {
     return NextResponse.json({ error: 'يجب تسجيل الدخول لإضافة تقييم' }, { status: 401 });
   }
+  const verificationDenial = verificationWriterResponse(user.id);
+  if (verificationDenial) return verificationDenial;
 
-  const body = await request.json();
-  const parsed = reviewSchema.safeParse(body);
+  const body = await readJson(request);
+  if (!body.success) return body.response;
+  const parsed = reviewSchema.safeParse(body.data);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
