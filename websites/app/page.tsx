@@ -1,20 +1,65 @@
 import { createServerSupabaseClient } from '../lib/supabase/server';
+import { orderCategoriesForSelect, type CategoryRow } from '../lib/categories';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
-type BizRow = { id: string; name: string; description: string | null; categories: { name: string } | null };
+type BizRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  city: string | null;
+  country: string | null;
+  categories: { name: string } | null;
+};
 
-export default async function HomePage() {
+function firstParam(v: string | string[] | undefined): string {
+  return (Array.isArray(v) ? v[0] : v ?? '').trim();
+}
+
+// تنقية مدخلات البحث من رموز صيغة PostgREST قبل تمريرها (تُعامل كنص عادي)
+function escapeTerm(v: string): string {
+  return v.replace(/[%_,()"]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const q = firstParam(sp.q);
+  const category = firstParam(sp.category);
+  const city = firstParam(sp.city);
+  const country = firstParam(sp.country);
+  const filtering = Boolean(q || category || city || country);
+
   let businesses: BizRow[] | null = null;
+  let categories: CategoryRow[] = [];
   const ratings: Record<string, { sum: number; count: number }> = {};
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     const supabase = await createServerSupabaseClient();
-    const result = await supabase
+    const catResult = await supabase.from('categories').select('id, name, parent_id');
+    categories = (catResult.data as CategoryRow[] | null) ?? [];
+
+    let query = supabase
       .from('businesses')
-      .select('id, name, description, categories(name)')
+      .select('id, name, description, city, country, categories(name)')
       .eq('status', 'approved'); // مطابق لـRLS، طبقة أمان مزدوجة
+    if (category) {
+      // اختيار تصنيف رئيسي يشمل فروعه المباشرة (FR2/FR5)
+      const ids = [category, ...categories.filter((c) => c.parent_id === category).map((c) => c.id)];
+      query = query.in('category_id', ids);
+    }
+    if (city) query = query.ilike('city', `%${escapeTerm(city)}%`);
+    if (country) query = query.ilike('country', `%${escapeTerm(country)}%`);
+    if (q) {
+      const term = escapeTerm(q);
+      if (term) query = query.or(`name.ilike.%${term}%,description.ilike.%${term}%`);
+    }
+    const result = await query;
     businesses = (result.data as BizRow[] | null) ?? null;
+
     const ids = (businesses ?? []).map((b) => b.id);
     if (ids.length > 0) {
       // تقييمات معتمدة فقط؛ المتوسط يُحسب من بيانات حقيقية ويُخفى عند غيابها
@@ -32,6 +77,8 @@ export default async function HomePage() {
     }
   }
 
+  const ordered = orderCategoriesForSelect(categories);
+
   return (
     <div>
       <section className="rounded-2xl bg-gradient-to-br from-brand to-brand-dark text-white px-6 py-10 mb-8">
@@ -41,13 +88,54 @@ export default async function HomePage() {
         </p>
       </section>
 
+      {/* FR5 — بحث نصي وتصفية حسب التصنيف والموقع */}
+      <form method="GET" action="/" className="bg-white border border-line rounded-2xl p-4 mb-8 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label htmlFor="q" className="block text-sm font-medium mb-1">بحث</label>
+          <input
+            id="q"
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder="اسم الشركة أو الوصف"
+            className="w-full border rounded px-3 py-2"
+          />
+        </div>
+        <div>
+          <label htmlFor="category" className="block text-sm font-medium mb-1">التصنيف</label>
+          <select id="category" name="category" defaultValue={category} className="w-full border rounded px-3 py-2">
+            <option value="">كل التصنيفات</option>
+            {ordered.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.depth > 0 ? `— ${c.name}` : c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="city" className="block text-sm font-medium mb-1">المدينة</label>
+          <input id="city" name="city" defaultValue={city} className="w-full border rounded px-3 py-2" />
+        </div>
+        <div>
+          <label htmlFor="country" className="block text-sm font-medium mb-1">الدولة</label>
+          <input id="country" name="country" defaultValue={country} className="w-full border rounded px-3 py-2" />
+        </div>
+        <div className="md:col-span-2 lg:col-span-4 flex items-center gap-3">
+          <button type="submit" className="bg-brand text-white px-4 py-2 rounded">بحث</button>
+          {filtering && (
+            <Link href="/" className="text-sm text-ink-soft underline">مسح التصفية</Link>
+          )}
+        </div>
+      </form>
+
       {!businesses || businesses.length === 0 ? (
-        <p className="text-ink-soft">لا توجد شركات منشورة بعد.</p>
+        <p className="text-ink-soft">{filtering ? 'لا توجد نتائج مطابقة للبحث أو التصفية.' : 'لا توجد شركات منشورة بعد.'}</p>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {businesses.map((b) => {
             const agg = ratings[b.id];
             const avg = agg && agg.count > 0 ? (agg.sum / agg.count).toFixed(1) : null;
+            const location = [b.city, b.country].filter(Boolean).join('، ');
             return (
               <Link
                 key={b.id}
@@ -61,6 +149,7 @@ export default async function HomePage() {
                   <div>
                     <h3 className="font-display text-lg font-bold">{b.name}</h3>
                     {b.categories?.name && <p className="text-sm text-ink-soft">{b.categories.name}</p>}
+                    {location && <p className="text-xs text-ink-soft">{location}</p>}
                   </div>
                 </div>
                 {b.description && <p className="text-sm text-ink-soft leading-relaxed line-clamp-2 mb-3">{b.description}</p>}
