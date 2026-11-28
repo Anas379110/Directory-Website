@@ -21,6 +21,9 @@ import { POST as register } from '../../app/api/businesses/route';
 import { POST as review } from '../../app/api/businesses/[id]/reviews/route';
 import { PATCH as moderate } from '../../app/api/admin/queue/[id]/route';
 
+// هوية كاتب تجريبية للاختبارات فقط حتى تمر البوابات مع وضع التحقق المفعّل في CI
+process.env.DIRECTORY_VERIFICATION_WRITER_ID = '11111111-1111-4111-8111-111111111111';
+process.env.DIRECTORY_WRITE_PAUSED = 'false'; // بوابة الإيقاف لها اختبار مخصص في write-maintenance
 const context = { params: Promise.resolve({ id: '44444444-4444-4444-8444-444444444444' }) };
 const request = (body: string, method = 'POST') => new NextRequest('http://localhost/api/businesses', {
   method, headers: { 'Content-Type': 'application/json' }, body,
@@ -29,7 +32,7 @@ const request = (body: string, method = 'POST') => new NextRequest('http://local
 beforeEach(() => {
   vi.clearAllMocks();
   resetRateLimitStore();
-  mocks.getUser.mockResolvedValue({ data: { user: { id: 'owner' } } });
+  mocks.getUser.mockResolvedValue({ data: { user: { id: '11111111-1111-4111-8111-111111111111' } } });
   mocks.requireAdmin.mockResolvedValue({ userId: 'admin' });
 });
 
