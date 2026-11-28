@@ -5,6 +5,8 @@ export const businessRegistrationSchema = z.object({
   name: z.string().trim().min(2, 'اسم الشركة قصير جدًا').max(120),
   description: z.string().trim().max(2000).optional(),
   categoryId: z.string().uuid('تصنيف غير صالح'),
+  city: z.string().trim().max(120, 'اسم المدينة طويل جدًا').optional(),
+  country: z.string().trim().max(120, 'اسم الدولة طويل جدًا').optional(),
   turnstileToken: z.string().min(1, 'التحقق الأمني مطلوب'), // FR7 — Cloudflare Turnstile إلزامي
 });
 

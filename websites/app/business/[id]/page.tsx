@@ -47,6 +47,9 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
           <div>
             <h1 className="font-display text-2xl md:text-3xl font-extrabold">{business.name}</h1>
             {categoryName && <p className="text-sm text-ink-soft mt-1">{categoryName}</p>}
+            {(business.city || business.country) && (
+              <p className="text-sm text-ink-soft">{[business.city, business.country].filter(Boolean).join('، ')}</p>
+            )}
           </div>
         </div>
         {business.description && <p className="text-ink-soft leading-relaxed mt-4">{business.description}</p>}

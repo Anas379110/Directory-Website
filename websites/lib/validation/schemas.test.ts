@@ -85,3 +85,34 @@ describe('moderationDecisionSchema — US3: سبب مكتوب إلزامي لك�
     expect(result.success).toBe(true);
   });
 });
+
+describe('businessRegistrationSchema - حقول الموقع الاختيارية', () => {
+  const base = {
+    name: 'شركة صالحة',
+    categoryId: '123e4567-e89b-12d3-a456-426614174000',
+    turnstileToken: 'token',
+  };
+
+  it('يقبل المدينة والدولة عند توفرهما', () => {
+    const result = businessRegistrationSchema.safeParse({ ...base, city: 'الرياض', country: 'السعودية' });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.city).toBe('الرياض');
+      expect(result.data.country).toBe('السعودية');
+    }
+  });
+
+  it('يقبل غياب المدينة والدولة (اختيارية)', () => {
+    const result = businessRegistrationSchema.safeParse(base);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.city).toBeUndefined();
+      expect(result.data.country).toBeUndefined();
+    }
+  });
+
+  it('يرفض مدينة أطول من 120 حرفًا', () => {
+    const result = businessRegistrationSchema.safeParse({ ...base, city: 'م'.repeat(121) });
+    expect(result.success).toBe(false);
+  });
+});

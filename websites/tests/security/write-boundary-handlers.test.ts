@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
 import { prototypeWriteHandlers, type WriteBoundaryDependencies } from '../../prototypes/write-boundary/handlers';
 
+
 const owner = '11111111-1111-4111-8111-111111111111';
 const category = '33333333-3333-4333-8333-333333333333';
+// هوية كاتب تجريبية للاختبارات فقط حتى تمر البوابات مع وضع التحقق المفعّل في CI
+process.env.DIRECTORY_VERIFICATION_WRITER_ID = '11111111-1111-4111-8111-111111111111';
+
 const query = vi.fn(async (sql: string, params?: unknown[]) => {
   void sql; void params;
   return { rows: [{ id: 'local', status: 'pending' }] };
@@ -49,7 +53,7 @@ describe('Proof-only handler gates, mocked dependencies, no network', () => {
     expect((await handler.business(request({...company,owner_id:'forged',status:'approved'}))).status).toBe(201);
     const insert = query.mock.calls.find(call => String(call[0]).includes('INSERT'));
     expect(insert?.[0]).toContain("'pending'");
-    expect(insert?.[1]).toEqual([category,owner,'Local',null,category]);
+    expect(insert?.[1]).toEqual([category,owner,'Local',null,category,null,null]); // city/country اختيارية وتُمرَّر null عند غيابها
   });
   it('returns the existing data record shape, not the pg rows wrapper', async () => {
     const result = await handler.business(request(company));

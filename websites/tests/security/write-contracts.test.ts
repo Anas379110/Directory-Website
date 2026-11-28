@@ -14,6 +14,10 @@ import { POST as register } from '../../app/api/businesses/route';
 import { POST as review } from '../../app/api/businesses/[id]/reviews/route';
 
 const id = '44444444-4444-4444-8444-444444444444';
+// هوية كاتب تجريبية للاختبارات فقط حتى تمر البوابات مع وضع التحقق المفعّل في CI
+process.env.DIRECTORY_VERIFICATION_WRITER_ID = '11111111-1111-4111-8111-111111111111';
+process.env.DIRECTORY_WRITE_PAUSED = 'false'; // بوابة الإيقاف لها اختبار مخصص في write-maintenance
+
 const request = (body: unknown) => new NextRequest('http://localhost/api/businesses', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
@@ -22,7 +26,7 @@ const business = { name: 'Test business', categoryId: id, turnstileToken: 'test-
 beforeEach(() => {
   vi.clearAllMocks();
   resetRateLimitStore();
-  mocks.getUser.mockResolvedValue({ data: { user: { id: 'session-owner' } } });
+  mocks.getUser.mockResolvedValue({ data: { user: { id: '11111111-1111-4111-8111-111111111111' } } });
   mocks.turnstile.mockResolvedValue(true);
   mocks.single.mockResolvedValue({ data: { id: 'new-record', status: 'pending' }, error: null });
   mocks.insert.mockReturnValue({ select: () => ({ single: mocks.single }) });
@@ -33,7 +37,7 @@ describe('Write handlers use trusted session identity and moderation state', () 
   it('ignores client approval and owner claims for business registration', async () => {
     const response = await register(request({ ...business, status: 'approved', owner_id: 'imposter', rejection_reason: 'forged' }));
     expect(response.status).toBe(201);
-    expect(mocks.insert).toHaveBeenCalledWith({ owner_id: 'session-owner', name: business.name, description: undefined, category_id: id, status: 'pending' });
+    expect(mocks.insert).toHaveBeenCalledWith({ owner_id: '11111111-1111-4111-8111-111111111111', name: business.name, description: undefined, category_id: id, city: null, country: null, status: 'pending' });
     expect(mocks.admin).not.toHaveBeenCalled();
   });
   it('makes no database call when Turnstile fails', async () => {
@@ -50,7 +54,7 @@ describe('Write handlers use trusted session identity and moderation state', () 
   it('ignores client reviewer identity and approved status', async () => {
     const response = await review(request({ rating: 5, comment: 'Test', user_id: 'imposter', status: 'approved' }), { params: Promise.resolve({ id }) });
     expect(response.status).toBe(201);
-    expect(mocks.insert).toHaveBeenCalledWith({ business_id: id, user_id: 'session-owner', rating: 5, comment: 'Test', status: 'pending' });
+    expect(mocks.insert).toHaveBeenCalledWith({ business_id: id, user_id: '11111111-1111-4111-8111-111111111111', rating: 5, comment: 'Test', status: 'pending' });
     expect(mocks.admin).not.toHaveBeenCalled();
   });
   it('returns 409 for the database unique-review constraint', async () => {

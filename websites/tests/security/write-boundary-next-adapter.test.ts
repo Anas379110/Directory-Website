@@ -2,6 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
 import { prepareNextWriteRoutes, readRestrictedWriterConfig, type WriterPoolOptions, type DurableWriteIntent } from '../../prototypes/write-boundary/next-route-adapter';
 const uid = '11111111-1111-4111-8111-111111111111';
+// هوية كاتب تجريبية للاختبارات فقط حتى تمر البوابات مع وضع التحقق المفعّل في CI
+process.env.DIRECTORY_VERIFICATION_WRITER_ID = '11111111-1111-4111-8111-111111111111';
+
 const env = { DIRECTORY_WRITE_MODE: 'restricted', DIRECTORY_DB_HOST: 'pool.example.test', DIRECTORY_DB_USER: 'directory_app_runtime.project', DIRECTORY_DB_PASSWORD: 'local-fixture-not-a-real-secret', DIRECTORY_DB_CA: '-----BEGIN CERTIFICATE-----fixture' };
 const req = () => new NextRequest('http://localhost/api/businesses', { method: 'POST', body: JSON.stringify({name:'Local business',categoryId:'22222222-2222-4222-8222-222222222222',turnstileToken:'test'}) });
 function setup(overrides = {}) {

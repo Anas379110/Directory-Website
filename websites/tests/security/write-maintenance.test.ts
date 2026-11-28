@@ -8,6 +8,9 @@ import { POST as business } from '../../app/api/businesses/route';
 import { POST as review } from '../../app/api/businesses/[id]/reviews/route';
 import { GET as status } from '../../app/api/write-attempts/[id]/route';
 const id='11111111-1111-4111-8111-111111111111';
+// هوية كاتب تجريبية للاختبارات فقط حتى تمر البوابات مع وضع التحقق المفعّل في CI
+process.env.DIRECTORY_VERIFICATION_WRITER_ID = '11111111-1111-4111-8111-111111111111';
+
 const context={params:Promise.resolve({id})};
 const req=()=>new NextRequest('http://localhost/api/businesses',{method:'POST',body:'{',headers:{'DIRECTORY_WRITE_PAUSED':'false'}});
 afterEach(()=>{vi.unstubAllEnvs();vi.clearAllMocks();});
@@ -33,9 +36,9 @@ describe('new-write maintenance gate',()=>{
  });
  it('keeps status GET authenticated and owner scoped during pause',async()=>{
   vi.stubEnv('DIRECTORY_WRITE_PAUSED','true');
-  mocks.auth.mockResolvedValue({auth:{getUser:async()=>({data:{user:{id:'verified-owner'}}})}});mocks.status.mockResolvedValue('committed');
+  mocks.auth.mockResolvedValue({auth:{getUser:async()=>({data:{user:{id:'11111111-1111-4111-8111-111111111111'}}})}});mocks.status.mockResolvedValue('committed');
   const r=await status(new NextRequest('http://localhost/api/write-attempts/'+id),context);
-  expect(r.status).toBe(200);expect(mocks.status).toHaveBeenCalledWith(id,'verified-owner');expect(r.headers.get('cache-control')).toBe('private, no-store');
+  expect(r.status).toBe(200);expect(mocks.status).toHaveBeenCalledWith(id,'11111111-1111-4111-8111-111111111111');expect(r.headers.get('cache-control')).toBe('private, no-store');
  });
  it('does not bypass status authentication during pause',async()=>{
   vi.stubEnv('DIRECTORY_WRITE_PAUSED','true');mocks.auth.mockResolvedValue({auth:{getUser:async()=>({data:{user:null}})}});

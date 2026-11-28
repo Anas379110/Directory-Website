@@ -7,17 +7,35 @@ import { createServerSupabaseClient } from '../../../lib/supabase/server';
 import { businessRegistrationSchema } from '../../../lib/validation/schemas';
 import { verifyTurnstile } from '../../../lib/turnstile';
 import { enforceRateLimit, RATE_LIMIT_RULES } from '../../../lib/rate-limit';
+import { escapeTerm, parseBusinessFilters } from '../../../lib/search-filters';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic'; // بيانات حيّة — لا Static Generation
 
 export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
-  const category = request.nextUrl.searchParams.get('category');
+  const params = request.nextUrl.searchParams;
+  const filters = parseBusinessFilters((key) => params.get(key));
+
+  // معرّف تصنيف غير صالح يُرفض بوضوح بدل إسقاط الاستعلام بخطأ 500
+  if (filters.invalidCategory) {
+    return NextResponse.json({ error: 'معرّف التصنيف غير صالح' }, { status: 400 });
+  }
 
   // RLS تفرض status='approved' تلقائيًا للقراءة العامة — لا حاجة لفلترته يدويًا هنا (طبقة أمان مزدوجة أصلًا)
   let query = supabase.from('businesses').select('*').eq('status', 'approved');
-  if (category) query = query.eq('category_id', category);
+  if (filters.category) {
+    // اختيار تصنيف رئيسي يشمل فروعه المباشرة (FR2/FR5)
+    const { data: children } = await supabase.from('categories').select('id').eq('parent_id', filters.category);
+    const ids = [filters.category, ...(children ?? []).map((c: { id: string }) => c.id)];
+    query = query.in('category_id', ids);
+  }
+  if (filters.city) query = query.ilike('city', `%${escapeTerm(filters.city)}%`);
+  if (filters.country) query = query.ilike('country', `%${escapeTerm(filters.country)}%`);
+  if (filters.q) {
+    const term = escapeTerm(filters.q);
+    if (term) query = query.or(`name.ilike.%${term}%,description.ilike.%${term}%`);
+  }
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: 'تعذر تحميل البيانات' }, { status: 500 });
@@ -73,6 +91,8 @@ export async function POST(request: NextRequest) {
       name: parsed.data.name,
       description: parsed.data.description,
       category_id: parsed.data.categoryId,
+      city: parsed.data.city ?? null,
+      country: parsed.data.country ?? null,
       status: 'pending',
     })
     .select()

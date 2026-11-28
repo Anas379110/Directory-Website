@@ -6,13 +6,14 @@ import Script from 'next/script';
 import { useAttemptResume } from './useAttemptResume';
 import WriteOutcomeNotice from './WriteOutcomeNotice';
 import { businessRegistrationSchema } from '../lib/validation/schemas';
+import { orderCategoriesForSelect } from '../lib/categories';
 
 export default function RegistrationForm({ownerId,enableAttemptResume=false}:{ownerId?:string;enableAttemptResume?:boolean}={}) {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'paused' | 'error'>('idle');
   const attempt=useAttemptResume('business',ownerId,enableAttemptResume);
   const pendingRequestId=attempt.pendingId;
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string; parent_id: string | null }[]>([]);
   const [loadingCategories, setLoadingCategories] = useState<boolean>(true);
   const [turnstileToken, setTurnstileToken] = useState<string>('');
   const [turnstileFailed, setTurnstileFailed] = useState(!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
@@ -75,6 +76,8 @@ export default function RegistrationForm({ownerId,enableAttemptResume=false}:{ow
       name: form.get('name') as string,
       description: form.get('description') as string,
       categoryId: form.get('categoryId') as string,
+      city: (form.get('city') as string) || undefined,
+      country: (form.get('country') as string) || undefined,
       turnstileToken, // يُملأ من معالج الأداة الصريح؛ يُمسح عند خطأ/انتهاء التحدي
     };
 
@@ -143,12 +146,22 @@ export default function RegistrationForm({ownerId,enableAttemptResume=false}:{ow
           disabled={loadingCategories}
         >
           <option value="">{loadingCategories ? 'جاري تحميل التصنيفات...' : 'اختر تصنيفًا...'}</option>
-          {categories.map((cat) => (
+          {orderCategoriesForSelect(categories).map((cat) => (
             <option key={cat.id} value={cat.id}>
-              {cat.name}
+              {cat.depth > 0 ? `— ${cat.name}` : cat.name}
             </option>
           ))}
         </select>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <label htmlFor="city" className="block text-sm font-medium mb-1">المدينة (اختياري)</label>
+          <input id="city" name="city" maxLength={120} className="w-full border rounded px-3 py-2" />
+        </div>
+        <div>
+          <label htmlFor="country" className="block text-sm font-medium mb-1">الدولة (اختياري)</label>
+          <input id="country" name="country" maxLength={120} className="w-full border rounded px-3 py-2" />
+        </div>
       </div>
 
       {/* Cloudflare Turnstile — حاوية العرض الصريح (FR7). لا cf-turnstile class كي لا يتضمن تلقائيًا بلا معالجات */}
