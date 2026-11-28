@@ -18,3 +18,8 @@ export function orderCategoriesForSelect(categories: CategoryRow[]): OrderedCate
   }
   return out;
 }
+
+/** معرّفات التصنيف وفروعه المباشرة — اختيار تصنيف رئيسي يشمل فروعه (FR2/FR5). */
+export function categoryWithChildrenIds(categories: CategoryRow[], parentId: string): string[] {
+  return [parentId, ...categories.filter((c) => c.parent_id === parentId).map((c) => c.id)];
+}
