@@ -13,11 +13,29 @@ export const dynamic = 'force-dynamic'; // بيانات حيّة — لا Static
 
 export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
-  const category = request.nextUrl.searchParams.get('category');
+  const params = request.nextUrl.searchParams;
+  const category = params.get('category');
+  const q = params.get('q');
+  const city = params.get('city');
+  const country = params.get('country');
+
+  // تنقية مدخلات البحث من رموز صيغة PostgREST قبل تمريرها (القيمة تُعامل كنص عادي)
+  const escapeTerm = (v: string) => v.replace(/[%_,()"]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 
   // RLS تفرض status='approved' تلقائيًا للقراءة العامة — لا حاجة لفلترته يدويًا هنا (طبقة أمان مزدوجة أصلًا)
   let query = supabase.from('businesses').select('*').eq('status', 'approved');
-  if (category) query = query.eq('category_id', category);
+  if (category) {
+    // اختيار تصنيف رئيسي يشمل فروعه المباشرة (FR2/FR5)
+    const { data: children } = await supabase.from('categories').select('id').eq('parent_id', category);
+    const ids = [category, ...(children ?? []).map((c: { id: string }) => c.id)];
+    query = query.in('category_id', ids);
+  }
+  if (city) query = query.ilike('city', `%${escapeTerm(city)}%`);
+  if (country) query = query.ilike('country', `%${escapeTerm(country)}%`);
+  if (q) {
+    const term = escapeTerm(q);
+    if (term) query = query.or(`name.ilike.%${term}%,description.ilike.%${term}%`);
+  }
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: 'تعذر تحميل البيانات' }, { status: 500 });
@@ -73,6 +91,8 @@ export async function POST(request: NextRequest) {
       name: parsed.data.name,
       description: parsed.data.description,
       category_id: parsed.data.categoryId,
+      city: parsed.data.city ?? null,
+      country: parsed.data.country ?? null,
       status: 'pending',
     })
     .select()
