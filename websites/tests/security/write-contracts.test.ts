@@ -33,7 +33,7 @@ describe('Write handlers use trusted session identity and moderation state', () 
   it('ignores client approval and owner claims for business registration', async () => {
     const response = await register(request({ ...business, status: 'approved', owner_id: 'imposter', rejection_reason: 'forged' }));
     expect(response.status).toBe(201);
-    expect(mocks.insert).toHaveBeenCalledWith({ owner_id: 'session-owner', name: business.name, description: undefined, category_id: id, status: 'pending' });
+    expect(mocks.insert).toHaveBeenCalledWith({ owner_id: 'session-owner', name: business.name, description: undefined, category_id: id, city: null, country: null, status: 'pending' });
     expect(mocks.admin).not.toHaveBeenCalled();
   });
   it('makes no database call when Turnstile fails', async () => {
