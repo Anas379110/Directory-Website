@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from '../lib/supabase/server';
-import { orderCategoriesForSelect, type CategoryRow } from '../lib/categories';
+import { categoryWithChildrenIds, orderCategoriesForSelect, type CategoryRow } from '../lib/categories';
+import { escapeTerm, parseBusinessFilters } from '../lib/search-filters';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
@@ -13,31 +14,24 @@ type BizRow = {
   categories: { name: string } | null;
 };
 
-function firstParam(v: string | string[] | undefined): string {
-  return (Array.isArray(v) ? v[0] : v ?? '').trim();
-}
-
-// تنقية مدخلات البحث من رموز صيغة PostgREST قبل تمريرها (تُعامل كنص عادي)
-function escapeTerm(v: string): string {
-  return v.replace(/[%_,()"]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-}
-
 export default async function HomePage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const q = firstParam(sp.q);
-  const category = firstParam(sp.category);
-  const city = firstParam(sp.city);
-  const country = firstParam(sp.country);
+  const filters = parseBusinessFilters((key) => {
+    const v = sp[key];
+    return Array.isArray(v) ? v[0] : v;
+  });
+  const { q, category, city, country, invalidCategory } = filters;
   const filtering = Boolean(q || category || city || country);
 
   let businesses: BizRow[] | null = null;
   let categories: CategoryRow[] = [];
   const ratings: Record<string, { sum: number; count: number }> = {};
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  // معرّف تصنيف غير صالح: لا استعلام ولا خطأ 500، تعرض حالة “لا نتائج” بأمان
+  if (!invalidCategory && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     const supabase = await createServerSupabaseClient();
     const catResult = await supabase.from('categories').select('id, name, parent_id');
     categories = (catResult.data as CategoryRow[] | null) ?? [];
@@ -48,8 +42,7 @@ export default async function HomePage({
       .eq('status', 'approved'); // مطابق لـRLS، طبقة أمان مزدوجة
     if (category) {
       // اختيار تصنيف رئيسي يشمل فروعه المباشرة (FR2/FR5)
-      const ids = [category, ...categories.filter((c) => c.parent_id === category).map((c) => c.id)];
-      query = query.in('category_id', ids);
+      query = query.in('category_id', categoryWithChildrenIds(categories, category));
     }
     if (city) query = query.ilike('city', `%${escapeTerm(city)}%`);
     if (country) query = query.ilike('country', `%${escapeTerm(country)}%`);
