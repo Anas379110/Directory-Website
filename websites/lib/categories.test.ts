@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { orderCategoriesForSelect } from './categories';
+import { categoryWithChildrenIds, orderCategoriesForSelect } from './categories';
 
 describe('orderCategoriesForSelect', () => {
   const rows = [
@@ -19,5 +19,27 @@ describe('orderCategoriesForSelect', () => {
 
   it('يتعامل مع قائمة فارغة', () => {
     expect(orderCategoriesForSelect([])).toEqual([]);
+  });
+});
+
+describe('categoryWithChildrenIds — تصفية FR5 بتصنيف رئيسي تشمل فروعه', () => {
+  const rows = [
+    { id: 'p', name: 'رئيسي', parent_id: null },
+    { id: 'c1', name: 'فرع 1', parent_id: 'p' },
+    { id: 'c2', name: 'فرع 2', parent_id: 'p' },
+    { id: 'other', name: 'آخر', parent_id: null },
+    { id: 'gc', name: 'حفيد', parent_id: 'c1' },
+  ];
+
+  it('يعيد الرئيسي مع فروعه المباشرة فقط', () => {
+    expect(categoryWithChildrenIds(rows, 'p')).toEqual(['p', 'c1', 'c2']);
+  });
+
+  it('تصنيف فرعي يعيد نفسه مع فروعه المباشرة', () => {
+    expect(categoryWithChildrenIds(rows, 'c1')).toEqual(['c1', 'gc']);
+  });
+
+  it('تصنيف بلا فروع يعيد نفسه فقط', () => {
+    expect(categoryWithChildrenIds(rows, 'other')).toEqual(['other']);
   });
 });
