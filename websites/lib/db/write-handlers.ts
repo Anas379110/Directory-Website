@@ -56,13 +56,13 @@ export function createWriteHandlers(deps: WriteBoundaryDependencies) {
       const recordId = request.headers.get('x-write-attempt-id') ?? deps.newRecordId?.() ?? randomUUID();
       if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recordId))return NextResponse.json({error:'مرجع طلب غير صالح'},{status:400});
       try {
-        const requestHash=createHash('sha256').update(JSON.stringify(['business',user.id,parsed.data.name,parsed.data.description??null,parsed.data.categoryId])).digest('hex');
+        const requestHash=createHash('sha256').update(JSON.stringify(['business',user.id,parsed.data.name,parsed.data.description??null,parsed.data.categoryId,parsed.data.city??null,parsed.data.country??null])).digest('hex');
         const claim=await deps.recordIntent?.({kind:'business',recordId,ownerId:user.id,requestHash});
         if(claim==='existing')return await existingAttempt(deps.pool,'business',recordId,user.id);
 
         const record = await withWriterIdentity(deps.pool, user.id, conn => insertOne(conn,
-          "INSERT INTO public.businesses (id,owner_id,name,description,category_id,status) VALUES ($1,$2,$3,$4,$5,'pending') RETURNING *",
-          [recordId, user.id, parsed.data.name, parsed.data.description ?? null, parsed.data.categoryId],
+          "INSERT INTO public.businesses (id,owner_id,name,description,category_id,city,country,status) VALUES ($1,$2,$3,$4,$5,$6,$7,'pending') RETURNING *",
+          [recordId, user.id, parsed.data.name, parsed.data.description ?? null, parsed.data.categoryId, parsed.data.city ?? null, parsed.data.country ?? null],
         ));
         await outcome('business',recordId,user.id,'committed');
         return NextResponse.json({ data: record }, { status: 201 });
