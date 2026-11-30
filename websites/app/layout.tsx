@@ -12,8 +12,8 @@ const plex = IBM_Plex_Sans_Arabic({ subsets: ['arabic'], weight: ['400', '500', 
 const site = readSiteConfig();
 
 export const metadata: Metadata = {
-  title: 'Directory — دليل خدمات ومعلومات',
-  description: 'دليل شركات وخدمات قانونية وعقارية وتعليمية',
+  title: 'دليل الشركات — شركات معتمدة وتقييمات عملاء',
+  description: 'دليل عربي للشركات والخدمات: تصفّح شركات معتمدة بعد مراجعة الإدارة، وابحث حسب التصنيف والموقع، واقرأ تقييمات العملاء قبل قرارك.',
   metadataBase: site.origin ? new URL(site.origin) : undefined,
   alternates: site.origin ? { canonical: '/' } : undefined,
   robots: site.canIndex ? { index: true, follow: true } : { index: false, follow: false, noarchive: true },
@@ -21,8 +21,8 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'ar_AR',
     url: site.origin ? '/' : undefined,
-    title: 'Directory — دليل خدمات ومعلومات',
-    description: 'دليل شركات وخدمات قانونية وعقارية وتعليمية',
+    title: 'دليل الشركات — شركات معتمدة وتقييمات عملاء',
+    description: 'دليل عربي للشركات والخدمات: تصفّح شركات معتمدة بعد مراجعة الإدارة، وابحث حسب التصنيف والموقع، واقرأ تقييمات العملاء قبل قرارك.',
   },
 };
 
