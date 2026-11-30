@@ -55,7 +55,9 @@ export default async function AdminQueuePage() {
 
   return (
     <div>
-      <h1 className="font-display text-2xl font-extrabold mb-6">طابور المراجعة</h1>
+      <h1 className="font-display text-2xl font-extrabold mb-6">
+        طابور المراجعة{pending && pending.length > 0 ? ` (${pending.length})` : ''}
+      </h1>
       {!pending || pending.length === 0 ? (
         <p className="text-ink-soft">لا توجد طلبات معلّقة.</p>
       ) : (
@@ -82,7 +84,9 @@ export default async function AdminQueuePage() {
           </table>
         </div>
       )}
-      <h2 className="font-display text-xl font-extrabold mt-10 mb-4">طابور التقييمات</h2>
+      <h2 className="font-display text-xl font-extrabold mt-10 mb-4">
+        طابور التقييمات{pendingReviews && pendingReviews.length > 0 ? ` (${pendingReviews.length})` : ''}
+      </h2>
       {!pendingReviews || pendingReviews.length === 0 ? (
         <p className="text-ink-soft">لا توجد تقييمات معلّقة.</p>
       ) : (

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'اتصل بنا',
@@ -56,8 +57,8 @@ export default function ContactPage() {
       </div>
 
       <p className="text-sm text-ink-soft leading-relaxed">
-        قبل المراسلة قد تجد إجابتك في صفحة <a href="/about" className="text-brand underline">من نحن</a> أو في{' '}
-        <a href="/privacy" className="text-brand underline">سياسة الخصوصية</a>.
+        قبل المراسلة قد تجد إجابتك في صفحة <Link href="/about" className="text-brand underline">من نحن</Link> أو في{' '}
+        <Link href="/privacy" className="text-brand underline">سياسة الخصوصية</Link>.
       </p>
     </article>
   );
