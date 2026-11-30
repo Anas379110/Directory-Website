@@ -1,25 +1,41 @@
 import { createServerSupabaseClient } from '../../../lib/supabase/server';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { cache } from 'react';
+import type { Metadata } from 'next';
 import ReviewForm from '../../../components/ReviewForm';
 
 export const dynamic = 'force-dynamic';
 
-export default async function BusinessPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    notFound();
-  }
+// جلب واحد لكل طلب بين generateMetadata والصفحة (React cache يوحّد الاستعلام في العرض الواحد)
+const getBusiness = cache(async (id: string) => {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
   const supabase = await createServerSupabaseClient();
-
-  const { data: business } = await supabase
+  const { data } = await supabase
     .from('businesses')
     .select('*, categories(name)')
     .eq('id', id)
     .eq('status', 'approved') // RLS تفرض هذا أصلًا؛ صراحة هنا لوضوح النية بالكود
     .single();
+  return data;
+});
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const business = await getBusiness(id);
+  if (!business) return { title: 'شركة غير موجودة', robots: { index: false, follow: false } };
+  const desc = typeof business.description === 'string' ? business.description.trim() : '';
+  return {
+    title: business.name,
+    description: desc ? (desc.length > 160 ? `${desc.slice(0, 157)}...` : desc) : undefined,
+  };
+}
+
+export default async function BusinessPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const business = await getBusiness(id);
   if (!business) return notFound();
+  const supabase = await createServerSupabaseClient();
 
   const { data: reviews } = await supabase
     .from('reviews')
