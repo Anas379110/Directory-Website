@@ -12,7 +12,10 @@ const plex = IBM_Plex_Sans_Arabic({ subsets: ['arabic'], weight: ['400', '500', 
 const site = readSiteConfig();
 
 export const metadata: Metadata = {
-  title: 'دليل الشركات — شركات معتمدة وتقييمات عملاء',
+  title: {
+    default: 'دليل الشركات — شركات معتمدة وتقييمات عملاء',
+    template: '%s — دليل الشركات',
+  },
   description: 'دليل عربي للشركات والخدمات: تصفّح شركات معتمدة بعد مراجعة الإدارة، وابحث حسب التصنيف والموقع، واقرأ تقييمات العملاء قبل قرارك.',
   metadataBase: site.origin ? new URL(site.origin) : undefined,
   alternates: site.origin ? { canonical: '/' } : undefined,

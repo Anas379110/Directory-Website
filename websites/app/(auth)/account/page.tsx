@@ -6,7 +6,7 @@ import SignOutButton from '../../../components/auth/SignOutButton';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'حسابي — Directory',
+  title: 'حسابي',
   robots: { index: false },
 };
 
