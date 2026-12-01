@@ -5,6 +5,7 @@ import MobileNav from '../components/MobileNav';
 import { createServerSupabaseClient } from '../lib/supabase/server';
 import './globals.css';
 import { readSiteConfig } from '../lib/site-config';
+import { siteDescription, siteTitle, siteTwitterCard } from '../lib/seo';
 
 const tajawal = Tajawal({ subsets: ['arabic'], weight: ['500', '700', '800'], variable: '--font-tajawal' });
 const plex = IBM_Plex_Sans_Arabic({ subsets: ['arabic'], weight: ['400', '500', '600'], variable: '--font-plex' });
@@ -13,10 +14,10 @@ const site = readSiteConfig();
 
 export const metadata: Metadata = {
   title: {
-    default: 'دليل الشركات — شركات معتمدة وتقييمات عملاء',
+    default: siteTitle,
     template: '%s — دليل الشركات',
   },
-  description: 'دليل عربي للشركات والخدمات: تصفّح شركات معتمدة بعد مراجعة الإدارة، وابحث حسب التصنيف والموقع، واقرأ تقييمات العملاء قبل قرارك.',
+  description: siteDescription,
   metadataBase: site.origin ? new URL(site.origin) : undefined,
   alternates: site.origin ? { canonical: '/' } : undefined,
   robots: site.canIndex ? { index: true, follow: true } : { index: false, follow: false, noarchive: true },
@@ -24,9 +25,10 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'ar_AR',
     url: site.origin ? '/' : undefined,
-    title: 'دليل الشركات — شركات معتمدة وتقييمات عملاء',
-    description: 'دليل عربي للشركات والخدمات: تصفّح شركات معتمدة بعد مراجعة الإدارة، وابحث حسب التصنيف والموقع، واقرأ تقييمات العملاء قبل قرارك.',
+    title: siteTitle,
+    description: siteDescription,
   },
+  twitter: siteTwitterCard,
 };
 
 /**

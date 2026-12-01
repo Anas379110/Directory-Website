@@ -6,7 +6,7 @@ import sitemap from '../app/sitemap';
 
 afterEach(() => vi.unstubAllEnvs());
 function env(values: Record<string, string> = {}) {
-  for (const name of ['NEXT_PUBLIC_SITE_URL', 'RENDER_EXTERNAL_URL', 'DIRECTORY_VERIFICATION_MODE']) vi.stubEnv(name, '');
+  for (const name of ['NEXT_PUBLIC_SITE_URL', 'RENDER_EXTERNAL_URL', 'DIRECTORY_VERIFICATION_MODE', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']) vi.stubEnv(name, '');
   for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
 }
 
@@ -35,19 +35,19 @@ describe('server-owned site origin and verification indexing', () => {
   it('permits local canonicals but never indexes localhost', () => {
     expect(readSiteConfig({ NEXT_PUBLIC_SITE_URL: 'http://localhost:3000' })).toEqual({ origin: 'http://localhost:3000', verification: false, canIndex: false });
   });
-  it('verification robots disallow all and sitemap contains no published URLs', () => {
+  it('verification robots disallow all and sitemap contains no published URLs', async () => {
     env({ NEXT_PUBLIC_SITE_URL: 'https://assigned.example', DIRECTORY_VERIFICATION_MODE: 'true' });
     expect(robots()).toEqual({ rules: { userAgent: '*', disallow: '/' } });
-    expect(sitemap()).toEqual([]);
+    expect(await sitemap()).toEqual([]);
   });
-  it('unconfigured robots and sitemap fail closed too', () => {
-    env(); expect(robots()).toEqual({ rules: { userAgent: '*', disallow: '/' } }); expect(sitemap()).toEqual([]);
+  it('unconfigured robots and sitemap fail closed too', async () => {
+    env(); expect(robots()).toEqual({ rules: { userAgent: '*', disallow: '/' } }); expect(await sitemap()).toEqual([]);
   });
-  it('an explicitly configured nonverification origin has only its own sitemap URLs', () => {
+  it('an explicitly configured nonverification origin has only its own sitemap URLs', async () => {
     env({ NEXT_PUBLIC_SITE_URL: 'https://directory.example', DIRECTORY_VERIFICATION_MODE: 'false' });
     expect(robots().sitemap).toBe('https://directory.example/sitemap.xml');
-    expect(sitemap()).toHaveLength(6);
-    expect(sitemap().every(entry => entry.url.startsWith('https://directory.example/'))).toBe(true);
+    expect(await sitemap()).toHaveLength(6);
+    expect((await sitemap()).every((entry: { url: string }) => entry.url.startsWith('https://directory.example/'))).toBe(true);
   });
 });
 

@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from '../../../lib/supabase/server';
+import { readSiteConfig } from '../../../lib/site-config';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { cache } from 'react';
@@ -25,9 +26,18 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const business = await getBusiness(id);
   if (!business) return { title: 'شركة غير موجودة', robots: { index: false, follow: false } };
   const desc = typeof business.description === 'string' ? business.description.trim() : '';
+  const description = desc ? (desc.length > 160 ? `${desc.slice(0, 157)}...` : desc) : undefined;
+  const site = readSiteConfig();
   return {
     title: business.name,
-    description: desc ? (desc.length > 160 ? `${desc.slice(0, 157)}...` : desc) : undefined,
+    description,
+    openGraph: {
+      type: 'website',
+      locale: 'ar_AR',
+      title: business.name,
+      description,
+      url: site.origin ? `/business/${id}` : undefined,
+    },
   };
 }
 
