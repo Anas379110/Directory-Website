@@ -16,6 +16,7 @@ type MyBusiness = {
   id: string;
   name: string;
   status: string;
+  rejection_reason: string | null;
   created_at: string;
 };
 
@@ -54,7 +55,7 @@ export default async function AccountPage() {
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from('businesses')
-      .select('id, name, status, created_at')
+      .select('id, name, status, rejection_reason, created_at')
       .eq('owner_id', userId)
       .order('created_at', { ascending: false });
     if (error) {
@@ -119,6 +120,10 @@ export default async function AccountPage() {
                   <p className="text-xs text-ink-soft mt-1">
                     {new Intl.DateTimeFormat('ar').format(new Date(b.created_at))}
                   </p>
+                  {b.status === 'rejected' && b.rejection_reason && (
+                    // نص خام مُهرب افتراضيًا في JSX — سبب الرفض يظهر للمالك فقط هنا
+                    <p className="text-xs text-red-700 mt-1">سبب الرفض: {b.rejection_reason}</p>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   <Link

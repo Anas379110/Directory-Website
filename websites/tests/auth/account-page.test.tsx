@@ -53,7 +53,7 @@ describe('AccountPage', () => {
   it('scopes the businesses query to the signed-in owner', async () => {
     await AccountPage();
     expect(mocks.from).toHaveBeenCalledWith('businesses');
-    expect(mocks.select).toHaveBeenCalledWith('id, name, status, created_at');
+    expect(mocks.select).toHaveBeenCalledWith('id, name, status, rejection_reason, created_at');
     expect(mocks.eq).toHaveBeenCalledWith('owner_id', 'user-123');
   });
 
@@ -71,6 +71,25 @@ describe('AccountPage', () => {
     expect(flat).toContain('قيد المراجعة');
     expect(flat).toContain('مرفوضة');
     expect(flat).not.toContain('تعذّر تحميل');
+  });
+
+  it('shows the rejection reason only for rejected listings, escaped as plain text', async () => {
+    chain({
+      data: [
+        { id: 'b1', name: 'شركة أ', status: 'approved', rejection_reason: 'لا يظهر', created_at: '2026-11-20T10:00:00Z' },
+        { id: 'b2', name: 'شركة ب', status: 'rejected', rejection_reason: 'الوصف ناقص', created_at: '2026-11-21T10:00:00Z' },
+        { id: 'b3', name: 'شركة ج', status: 'rejected', rejection_reason: null, created_at: '2026-11-22T10:00:00Z' },
+        { id: 'b4', name: 'شركة د', status: 'rejected', rejection_reason: '<script>alert(1)</script>', created_at: '2026-11-23T10:00:00Z' },
+      ],
+    });
+    const flat = renderToString(await AccountPage()).replace(/<!-- -->/g, '');
+    expect(flat).toContain('سبب الرفض: الوصف ناقص');
+    expect(flat).not.toContain('لا يظهر');
+    // بلا سبب مسجل لا يظهر قسم السبب لهذا السجل
+    expect(flat.match(/سبب الرفض:/g)).toHaveLength(2);
+    // السبب يُعرض نصًا مهربًا لا markup
+    expect(flat).not.toContain('<script>alert(1)</script>');
+    expect(flat).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
 
   it('shows a load-failure notice instead of hiding the section on query error', async () => {
