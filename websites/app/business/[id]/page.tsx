@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { cache } from 'react';
 import type { Metadata } from 'next';
 import ReviewForm from '../../../components/ReviewForm';
+import { buildBusinessJsonLd, jsonLdScript } from '../../../lib/json-ld';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,8 +64,22 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
   const avg = count > 0 ? ((reviews ?? []).reduce((s, r) => s + r.rating, 0) / count).toFixed(1) : null;
   const categoryName = (business.categories as { name: string } | null)?.name ?? null;
 
+  // JSON-LD من الحقول العامة فقط؛ jsonLdScript يهرّب '<' فيمنع خروج المحتوى من وسم السكربت
+  const site = readSiteConfig();
+  const jsonLd = buildBusinessJsonLd({
+    id,
+    name: business.name,
+    description: business.description,
+    city: business.city,
+    country: business.country,
+    ratingAvg: avg !== null ? Number(avg) : null,
+    ratingCount: count,
+    origin: site.origin ?? null,
+  });
+
   return (
     <article>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
       <header className="bg-white border border-line rounded-2xl p-6 mb-6">
         <div className="flex items-center gap-4">
           <span className="w-14 h-14 rounded-xl bg-brand text-white font-display font-extrabold text-2xl flex items-center justify-center">
