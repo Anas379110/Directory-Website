@@ -31,7 +31,8 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-import sitemap from '../../app/sitemap';
+import sitemap, { revalidate } from '../../app/sitemap';
+import * as sitemapModule from '../../app/sitemap';
 import { generateMetadata } from '../../app/business/[id]/page';
 import { siteDescription, siteTitle, siteTwitterCard } from '../../lib/seo';
 
@@ -65,6 +66,11 @@ describe('shared SEO copy', () => {
 });
 
 describe('sitemap', () => {
+  it('regenerates at most once per hour instead of every request', () => {
+    expect(revalidate).toBe(3600);
+    expect('dynamic' in sitemapModule).toBe(false);
+  });
+
   it('returns nothing when indexing is off', async () => {
     mocks.readSiteConfig.mockReturnValue({ origin: undefined, verification: false, canIndex: false });
     expect(await sitemap()).toEqual([]);

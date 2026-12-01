@@ -2,7 +2,9 @@ import type { MetadataRoute } from 'next';
 import { createClient } from '@supabase/supabase-js';
 import { readSiteConfig } from '../lib/site-config';
 
-export const dynamic = 'force-dynamic';
+// تُعاد توليد خريطة الموقع مرة كل ساعة كحد أقصى بدل كل طلب،
+// فيبقى lastModified حديثاً بما يكفي لمحركات البحث مع خفض عدد الاستدعاءات.
+export const revalidate = 3600;
 
 const STATIC_PATHS = ['/', '/about', '/contact', '/privacy', '/terms', '/register'];
 
