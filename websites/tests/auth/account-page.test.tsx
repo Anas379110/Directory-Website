@@ -87,6 +87,25 @@ describe('AccountPage', () => {
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
+  it('links approved businesses to their public page and leaves others unlinked', async () => {
+    chain({
+      data: [
+        { id: 'b1', name: 'شركة أ', status: 'approved', created_at: '2026-11-20T10:00:00Z' },
+        { id: 'b2', name: 'شركة ب', status: 'pending', created_at: '2026-11-21T10:00:00Z' },
+      ],
+    });
+    const html = renderToString(await AccountPage());
+    expect(html).toContain('href="/business/b1"');
+    expect(html).not.toContain('href="/business/b2"');
+  });
+
+  it('hides the my-businesses section without an error notice when the list is empty', async () => {
+    chain({ data: [] });
+    const flat = renderToString(await AccountPage()).replace(/<!-- -->/g, '');
+    expect(flat).not.toContain('شركاتي');
+    expect(flat).not.toContain('تعذّر تحميل');
+  });
+
   it('redirects unauthenticated visitors to login with next=/account', async () => {
     mocks.getUser.mockResolvedValue({ data: { user: null } });
     await expect(AccountPage()).rejects.toThrow('NEXT_REDIRECT:/login?next=/account');

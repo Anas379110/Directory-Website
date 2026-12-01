@@ -61,28 +61,45 @@ export default async function AdminQueuePage() {
       {!pending || pending.length === 0 ? (
         <p className="text-ink-soft">لا توجد طلبات معلّقة.</p>
       ) : (
-        <div className="bg-white border border-line rounded-2xl p-4 overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="border-b border-line text-right text-ink-soft">
-                <th className="py-2">الاسم</th>
-                <th>تاريخ الطلب</th>
-                <th>إجراء</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pending.map((b: { id: string; name: string; created_at: string }) => (
-                <tr key={b.id} className="border-b border-line last:border-b-0">
-                  <td className="py-3 font-medium">{b.name}</td>
-                  <td className="text-ink-soft">{new Intl.DateTimeFormat('ar').format(new Date(b.created_at))}</td>
-                  <td className="flex gap-2 py-2">
-                    <ApproveRejectButtons id={b.id} />
-                  </td>
+        <>
+          {/* شاشات صغيرة: بطاقات مكدّسة بأزرار ظاهرة دائمًا */}
+          <ul className="md:hidden space-y-3">
+            {pending.map((b: { id: string; name: string; created_at: string }) => (
+              <li key={b.id} className="bg-white border border-line rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">{b.name}</span>
+                  <span className="text-ink-soft text-xs whitespace-nowrap">
+                    {new Intl.DateTimeFormat('ar').format(new Date(b.created_at))}
+                  </span>
+                </div>
+                <ApproveRejectButtons id={b.id} />
+              </li>
+            ))}
+          </ul>
+          {/* شاشات متوسطة فأكبر: جدول */}
+          <div className="hidden md:block bg-white border border-line rounded-2xl p-4 overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-line text-right text-ink-soft">
+                  <th className="py-2">الاسم</th>
+                  <th>تاريخ الطلب</th>
+                  <th>إجراء</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {pending.map((b: { id: string; name: string; created_at: string }) => (
+                  <tr key={b.id} className="border-b border-line last:border-b-0">
+                    <td className="py-3 font-medium">{b.name}</td>
+                    <td className="text-ink-soft">{new Intl.DateTimeFormat('ar').format(new Date(b.created_at))}</td>
+                    <td className="flex gap-2 py-2">
+                      <ApproveRejectButtons id={b.id} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <h2 className="font-display text-xl font-extrabold mt-10 mb-4">
         طابور التقييمات{pendingReviews && pendingReviews.length > 0 ? ` (${pendingReviews.length})` : ''}
