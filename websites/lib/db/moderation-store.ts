@@ -27,6 +27,14 @@ export function createRestrictedModerationStore(pool: WriterPool) {
       return result.rows.map(value => value.row);
     });
   }
+  async function listRejectedBusinesses(actor: string) {
+    return withModeratorIdentity(pool, actor, async connection => {
+      await assertDatabaseAdmin(connection, actor);
+      const sql = "SELECT pg_catalog.to_jsonb(b) AS row FROM public.businesses b WHERE b.status='rejected' ORDER BY b.updated_at DESC, b.id ASC LIMIT 10";
+      const result = await connection.query(sql) as Result<{ row: Row }>;
+      return result.rows.map(value => value.row);
+    });
+  }
   async function moderate(actor: string, id: string, value: ModerationDecision, kind: 'business' | 'review') {
     return withModeratorIdentity(pool, actor, async connection => {
       const sql = kind === 'business'
@@ -40,6 +48,7 @@ export function createRestrictedModerationStore(pool: WriterPool) {
   return {
     listBusinesses: (actor: string) => list(actor, 'business'),
     listReviews: (actor: string) => list(actor, 'review'),
+    listRejectedBusinesses,
     moderateBusiness: (actor: string, id: string, value: ModerationDecision) => moderate(actor, id, value, 'business'),
     moderateReview: (actor: string, id: string, value: ModerationDecision) => moderate(actor, id, value, 'review'),
   };

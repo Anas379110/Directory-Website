@@ -127,6 +127,14 @@ it('server store lists both pending queues using the checked admin context',asyn
 it('server store denies non-admin queue access independently of application auth',async()=>{
  await expect(createRestrictedModerationStore(localPool).listBusinesses(member)).rejects.toMatchObject({code:'PT403'});
 });
+it('server store lists recently rejected businesses using the checked admin context',async()=>{
+ const store=createRestrictedModerationStore(localPool);
+ await store.moderateBusiness(admin,business,{decision:'rejected',rejectionReason:'local rejected reason'});
+ expect(await store.listRejectedBusinesses(admin)).toEqual([expect.objectContaining({id:business,status:'rejected',rejection_reason:'local rejected reason'})]);
+});
+it('server store denies non-admin rejected-list access independently of application auth',async()=>{
+ await expect(createRestrictedModerationStore(localPool).listRejectedBusinesses(member)).rejects.toMatchObject({code:'PT403'});
+});
 it('server store moderates both kinds and parameterizes copied reason text',async()=>{
  const store=createRestrictedModerationStore(localPool);
  const reason="Local test '; SELECT 1; --";
