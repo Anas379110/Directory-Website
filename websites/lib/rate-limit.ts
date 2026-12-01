@@ -19,6 +19,7 @@ export const RATE_LIMIT_RULES = {
   adminModeration: { limit: 30, windowMs: 60_000 },
   login: { limit: 10, windowMs: 60_000 },
   logout: { limit: 30, windowMs: 60_000 },
+  passwordReset: { limit: 5, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitRule>;
 
 type Bucket = { count: number; resetAt: number };

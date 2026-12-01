@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { createClient } from '../../lib/supabase/client';
 
 import AuthChallenge from './AuthChallenge';
@@ -112,6 +113,14 @@ export default function LoginForm({ next }: { next: string }) {
           className="w-full border border-line rounded-lg px-3 py-2 bg-white"
         />
       </div>
+
+      {mode === 'login' && (
+        <p className="text-sm -mt-2">
+          <Link href="/reset-password" className="font-semibold text-brand underline">
+            نسيت كلمة المرور؟
+          </Link>
+        </p>
+      )}
 
       {challengeRequired && <AuthChallenge onToken={setCaptchaToken} generation={generation} />}
 
