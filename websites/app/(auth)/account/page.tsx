@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '../../../lib/supabase/server';
 import SignOutButton from '../../../components/auth/SignOutButton';
+import ChangePasswordForm from '../../../components/auth/ChangePasswordForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,6 +88,11 @@ export default async function AccountPage() {
           </Link>
         </div>
         <SignOutButton />
+      </div>
+
+      <div className="bg-white border border-line rounded-2xl p-6">
+        <h2 className="font-display text-xl font-extrabold mb-4">تغيير كلمة المرور</h2>
+        <ChangePasswordForm />
       </div>
 
       {businessesError && (
