@@ -16,10 +16,11 @@ const NO_STORE = { 'Cache-Control': 'private, no-store' } as const;
 /**
  * تعديل المالك لسجل شركته. الملكية تُفرض مرتين: شرط owner_id في الاستعلام
  * وسياسة RLS businesses_update_own.
- * نموذج الإشراف القائم (موثّق في migrations/0001): تعديل المالك مباح بالتصميم،
- * وTrigger باسم prevent_owner_status_change يعيد status/rejection_reason
- * لقيمتهما لأي تحديث بدور authenticated — أي التعديل لا يغيّر حالة المراجعة
- * الحالية، ولا يستطيع العميل تمريرهما أصلًا لأنهما ليسا في المخطط.
+ * نموذج الإشراف (migrations/0001، ومُحدَّث في 0009): تعديل المالك مباح بالتصميم،
+ * وTrigger باسم prevent_owner_status_change يمنع دور authenticated من تمرير
+ * status/rejection_reason أصلًا (وهما ليسا في المخطط)، ويعيد السجل المعتمد إلى
+ * قيد المراجعة عند تغيير أي حقل عام فعليًا. بدون migration 0009 يبقى السلوك
+ * السابق (التعديل لا يغيّر الحالة) بلا كسر.
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const paused = pausedWriteResponse();

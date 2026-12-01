@@ -27,7 +27,7 @@ export default async function EditBusinessPage({ params }: { params: Promise<{ i
       // قراءة مالك فقط: سياسة RLS تسمح بقراءة المعتمد للجميع، لذا نقيّد بالمالك صراحة
       const { data } = await supabase
         .from('businesses')
-        .select('id, name, description, category_id, city, country')
+        .select('id, name, description, category_id, city, country, status')
         .eq('id', id)
         .eq('owner_id', userId)
         .single();

@@ -12,11 +12,16 @@ export type EditableBusiness = {
   category_id: string;
   city: string | null;
   country: string | null;
+  status: 'pending' | 'approved' | 'rejected';
 };
 
 export default function EditBusinessForm({ business }: { business: EditableBusiness }) {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // إشعار إعادة المراجعة يُبنى على الحالة الفعلية في استجابة الخادم، لا على
+  // افتراض أن الحفظ أعاد السجل للمراجعة (قد لا يتغير شيء، أو migration 0009
+  // غير مُطبّقة بعد)
+  const [revertedToReview, setRevertedToReview] = useState(false);
   const [categories, setCategories] = useState<{ id: string; name: string; parent_id: string | null }[]>([]);
   // القائمة مُتحكَّم بها: التصنيفات تصل غير متزامنة، وdefaultValue وحدها تفقد
   // القيمة الحالية عند إضافة الخيارات لاحقًا
@@ -82,6 +87,12 @@ export default function EditBusinessForm({ business }: { business: EditableBusin
         setErrorMsg('تعذر حفظ التعديلات، حاول لاحقًا');
         return;
       }
+      try {
+        const json = (await res.json()) as { data?: { status?: string } };
+        setRevertedToReview(business.status === 'approved' && json?.data?.status === 'pending');
+      } catch {
+        setRevertedToReview(false);
+      }
       setStatus('success');
     } catch {
       setStatus('error');
@@ -95,6 +106,11 @@ export default function EditBusinessForm({ business }: { business: EditableBusin
         <p className="bg-green-50 border border-green-200 text-green-800 rounded p-4">
           تم حفظ التعديلات بنجاح.
         </p>
+        {revertedToReview && (
+          <p className="bg-amber-50 border border-amber-200 text-amber-800 rounded p-4">
+            لأن سجلك كان معتمدًا، أُعيد الآن إلى قيد المراجعة وسيظهر للزوار بعد اعتماده من جديد.
+          </p>
+        )}
         <Link href="/account" className="block text-sm font-semibold text-brand underline">
           العودة إلى حسابي
         </Link>
