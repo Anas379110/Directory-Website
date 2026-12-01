@@ -93,6 +93,19 @@ it('confirm form completes on success and offers the account link', async () => 
   expect(container.textContent).toContain('تم تعيين كلمة المرور الجديدة بنجاح');
 });
 
+it('confirm form surfaces the server message on failure instead of a generic retry', async () => {
+  fetchMock.mockImplementation((url: string) =>
+    url === '/api/auth/reset-confirm'
+      ? Promise.resolve({ ok: true, status: 200 })
+      : Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: 'حُدّثت كلمة المرور، لكن تعذر إنهاء الجلسات الأخرى. أعد تسجيل الدخول من أجهزتك الأخرى.' }) }),
+  );
+  await act(async () => { root.render(createElement(ResetConfirmForm, { code: 'local-code' })); });
+  fill('password', 'local-new-password');
+  fill('confirm', 'local-new-password');
+  await submit();
+  expect(container.textContent).toContain('تعذر إنهاء الجلسات الأخرى');
+});
+
 it('confirm form shows the expired-link state when verification fails', async () => {
   fetchMock.mockResolvedValue({ ok: false, status: 400 });
   await act(async () => { root.render(createElement(ResetConfirmForm, { code: 'local-expired' })); });

@@ -12,6 +12,12 @@ export const businessRegistrationSchema = z.object({
 
 export type BusinessRegistrationInput = z.infer<typeof businessRegistrationSchema>;
 
+// تعديل المالك لسجله — نفس حقول التسجيل بلا Turnstile (إجراء موثّق كالتقييم، لا نموذج عام)،
+// وبلا status إطلاقًا (تحفظه قاعدة البيانات بـTrigger لأي تحديث بدور authenticated).
+export const businessUpdateSchema = businessRegistrationSchema.omit({ turnstileToken: true });
+
+export type BusinessUpdateInput = z.infer<typeof businessUpdateSchema>;
+
 // حسب SRS.md FR3/US2 — تقييم شركة. لا يُقبل status أو userId من العميل (يُشتقّان من الجلسة بالخادم).
 export const reviewSchema = z.object({
   rating: z.number().int().min(1).max(5),

@@ -114,7 +114,15 @@ export default async function AccountPage() {
                     {new Intl.DateTimeFormat('ar').format(new Date(b.created_at))}
                   </p>
                 </div>
-                <StatusBadge status={b.status} />
+                <div className="flex items-center gap-3">
+                  <Link
+                    href={`/account/businesses/${b.id}/edit`}
+                    className="text-sm font-semibold text-brand underline whitespace-nowrap"
+                  >
+                    تعديل
+                  </Link>
+                  <StatusBadge status={b.status} />
+                </div>
               </li>
             ))}
           </ul>

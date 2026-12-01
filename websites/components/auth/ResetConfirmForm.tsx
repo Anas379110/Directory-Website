@@ -50,7 +50,10 @@ export default function ResetConfirmForm({ code }: { code: string }) {
       }
       if (!res.ok) {
         setStage('ready');
-        setErrorMsg('تعذر تحديث كلمة المرور، حاول لاحقًا');
+        // نُظهر رسالة الخادم عند وجودها (مثل نجاح التحديث مع تعذر إنهاء الجلسات)
+        // بدل رسالة عامة قد تدفع المستخدم لإعادة المحاولة بلا داعٍ
+        const body = await res.json().catch(() => null);
+        setErrorMsg(typeof body?.error === 'string' ? body.error : 'تعذر تحديث كلمة المرور، حاول لاحقًا');
         return;
       }
       setStage('done');
