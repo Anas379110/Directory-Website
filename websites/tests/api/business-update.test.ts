@@ -32,6 +32,7 @@ vi.mock('../../lib/supabase/server', () => ({
 // بوابة الإيقاف مفتوحة وهوية الكاتب = المالك حتى يصل المسار إلى الفحوص المقصودة.
 process.env.DIRECTORY_VERIFICATION_WRITER_ID = '11111111-1111-4111-8111-111111111111';
 process.env.DIRECTORY_WRITE_PAUSED = 'false';
+process.env.NEXT_PUBLIC_SITE_URL = 'https://directory.test';
 
 import { PATCH } from '../../app/api/businesses/[id]/route';
 
@@ -98,9 +99,26 @@ describe('PATCH /api/businesses/[id] — تعديل المالك', () => {
   });
 
   it('سجل غير مملوك أو غير موجود يعني 404 واحدة بلا تمييز', async () => {
-    mocks.updateResult = { data: null, error: { message: 'PGRST116' } };
+    mocks.updateResult = { data: null, error: { code: 'PGRST116', message: 'Results contain 0 rows' } };
     const res = await PATCH(req(VALID_BODY), { params: Promise.resolve({ id: BIZ }) });
     expect(res.status).toBe(404);
+  });
+
+  it('خطأ قاعدة بيانات حقيقي يعني 500 صادقة لا 404 مقنّعة', async () => {
+    mocks.updateResult = { data: null, error: { code: 'XX000', message: 'connection terminated' } };
+    const res = await PATCH(req(VALID_BODY), { params: Promise.resolve({ id: BIZ }) });
+    expect(res.status).toBe(500);
+  });
+
+  it('يرفض Origin معاديًا بـ403 قبل أي استعلام', async () => {
+    const hostile = new NextRequest(`http://localhost/api/businesses/${BIZ}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+      body: JSON.stringify(VALID_BODY),
+    });
+    const res = await PATCH(hostile, { params: Promise.resolve({ id: BIZ }) });
+    expect(res.status).toBe(403);
+    expect(mocks.from).not.toHaveBeenCalled();
   });
 
   it('يفرض حد المعدل بعد 5 محاولات', async () => {

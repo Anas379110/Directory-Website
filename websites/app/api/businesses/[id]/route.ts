@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createServerSupabaseClient } from '../../../../lib/supabase/server';
 import { businessUpdateSchema } from '../../../../lib/validation/schemas';
 import { enforceRateLimit, RATE_LIMIT_RULES } from '../../../../lib/rate-limit';
+import { hasTrustedRequestOrigin } from '../../../../lib/validation/same-origin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const limited = enforceRateLimit(request, 'businesses:patch', RATE_LIMIT_RULES.businessRegistration);
   if (limited) return limited;
+
+  if (!hasTrustedRequestOrigin(request)) {
+    return NextResponse.json({ error: 'مصدر الطلب غير موثوق' }, { status: 403, headers: NO_STORE });
+  }
 
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) {
@@ -66,8 +71,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .select()
     .single();
 
-  if (error || !data) {
-    // لا نميّز بين غير موجود وغير مملوك — كلاهما 404
+  if (error) {
+    // صفوف صفر (PGRST116) فقط تعني 404 — غير موجود أو غير مملوك بلا تمييز.
+    // أخطاء قاعدة البيانات الحقيقية تُرجع 500 صادقة بدل إخفائها كـ404.
+    if (error.code === 'PGRST116') {
+      return NextResponse.json({ error: 'السجل غير موجود' }, { status: 404, headers: NO_STORE });
+    }
+    return NextResponse.json({ error: 'تعذر حفظ التعديل، حاول لاحقًا' }, { status: 500, headers: NO_STORE });
+  }
+  if (!data) {
     return NextResponse.json({ error: 'السجل غير موجود' }, { status: 404, headers: NO_STORE });
   }
   return NextResponse.json({ data }, { status: 200, headers: NO_STORE });
