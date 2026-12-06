@@ -27,8 +27,9 @@ export const metadata: Metadata = {
     url: site.origin ? '/' : undefined,
     title: siteTitle,
     description: siteDescription,
+    images: [{ url: 'https://directory-website-1ixh.onrender.com/og.png', width: 1200, height: 630 }],
   },
-  twitter: siteTwitterCard,
+  twitter: { ...siteTwitterCard, card: 'summary_large_image', images: ['https://directory-website-1ixh.onrender.com/og.png'] },
 };
 
 /**
